@@ -1,5 +1,25 @@
 # ponder
 
+## 1.0.9
+
+### Patch Changes
+
+- [`9aeddc2`](https://github.com/chy3xyz/bponder/commit/9aeddc2ba18f1275904ca7b7689501a10babf9da) Thanks [@chy3xyz](https://github.com/chy3xyz)! - Fixed a bug that caused Postgres backend memory to grow during live indexing by reusing the `live_query_tables` temp table across realtime blocks and narrowing live query notify triggers to `UPDATE OF latest_checkpoint`.
+  
+  Fixed a bug that caused a `bponder start` or `bponder dev` process that exited with `Failed to acquire lock on schema` to release the lock held by the running app across PGlite, Bun.SQL, and node-postgres drivers.
+  
+  Fixed a bug that caused live indexing to treat a stale `latest` block, such as one returned by a lagging or load-balanced RPC, as a reorg, reverting and reprocessing blocks that were still canonical.
+  
+  Fixed a bug that caused the `ponder_realtime_reorg_total` metric to never report reorgs.
+  
+  Fixed a crash with `Maximum call stack size exceeded` when merging large event batches during `ordering: "omnichain"` indexing.
+
+- [`5cfe0ce`](https://github.com/chy3xyz/bponder/commit/5cfe0cebb4489631169b32f50e3e0f13c5757d64) Thanks [@chy3xyz](https://github.com/chy3xyz)! - Improved HTTP polling during live indexing to request block headers without full transactions (`eth_getBlockByNumber` with `false`) and prevent overlapping poll requests when RPC latency exceeds `pollingInterval`.
+  
+  Improved transaction receipt fetching to use individual `eth_getTransactionReceipt` calls when fewer than 4 receipts are needed in a block, avoiding high-CU `eth_getBlockReceipts` calls for sparse blocks.
+  
+  Added an optional `rpcBatch` chain option in `ponder.config.ts` to enable windowed JSON-RPC HTTP request batching for lightweight methods with automatic fallback when an RPC provider does not support batch arrays.
+
 ## 1.0.8
 
 ### Patch Changes
