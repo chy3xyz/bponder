@@ -189,6 +189,7 @@ test("createRpc() batches concurrent HTTP requests when rpcBatch is enabled", as
   });
 
   const fetchSpy = vi.spyOn(globalThis, "fetch");
+  fetchSpy.mockClear();
   onTestFinished(() => {
     fetchSpy.mockRestore();
   });
