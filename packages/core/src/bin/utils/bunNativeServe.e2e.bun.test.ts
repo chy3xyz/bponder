@@ -4,9 +4,9 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rmSync } from "node:fs";
 import {
   setupAnvil,
   setupCommon,
@@ -56,10 +56,7 @@ if (skip) {
         const ignoreShutdownRejection = (reason: unknown) => {
           if (reason instanceof ShutdownError) return;
           // Bun surfaces async indexing aborts after stop(); ignore those only.
-          if (
-            reason instanceof Error &&
-            reason.name === "ShutdownError"
-          ) {
+          if (reason instanceof Error && reason.name === "ShutdownError") {
             return;
           }
           throw reason;

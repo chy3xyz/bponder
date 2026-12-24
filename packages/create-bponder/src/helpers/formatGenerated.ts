@@ -5,5 +5,8 @@ export function formatGenerated(code: string): string {
     .filter((line) => line.trim().length > 0)
     .map((line) => line.match(/^ */)?.[0].length ?? 0);
   const min = indents.length === 0 ? 0 : Math.min(...indents);
-  return `${lines.map((line) => line.slice(min)).join("\n").trim()}\n`;
+  return `${lines
+    .map((line) => line.slice(min))
+    .join("\n")
+    .trim()}\n`;
 }

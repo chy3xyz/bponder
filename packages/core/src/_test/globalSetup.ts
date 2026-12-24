@@ -12,11 +12,11 @@ async function globalSetup() {
 
   const generatedFilePath = join(__dirname, "generated.ts");
   if (!existsSync(generatedFilePath)) {
-    // `generated.ts` is committed. To regenerate after contract changes:
-    //   bunx @wagmi/cli generate
-    // (from packages/core; requires Foundry artifacts under src/_test/contracts).
+    // To regenerate after contract changes:
+    //   bun run --cwd packages/core generate:test-contracts
+    // (requires Foundry under src/_test/contracts).
     throw new Error(
-      `Missing ${generatedFilePath}. Run \`bunx @wagmi/cli generate\` in packages/core.`,
+      `Missing ${generatedFilePath}. Run \`bun run --cwd packages/core generate:test-contracts\`.`,
     );
   }
 

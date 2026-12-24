@@ -1,5 +1,5 @@
-import type { Client } from "bponder-client";
 import type { QueryKey } from "@tanstack/react-query";
+import type { Client } from "bponder-client";
 
 export type PonderQuerySource =
   | { sql: string; query?: never }

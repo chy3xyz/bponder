@@ -1,4 +1,4 @@
-import { http, createConfig } from "@wagmi/solid";
+import { createConfig, http } from "@wagmi/solid";
 import { base } from "@wagmi/solid/chains";
 import { injected } from "@wagmi/solid/connectors";
 

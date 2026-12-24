@@ -4,9 +4,9 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rmSync } from "node:fs";
 import { parseEther, zeroAddress } from "viem";
 import { ALICE } from "@/_test/constants.js";
 import {

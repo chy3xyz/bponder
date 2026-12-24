@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { MetaProvider, Title } from "@solidjs/meta";
 import { Router } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { WagmiProvider } from "@wagmi/solid";
 import { Suspense } from "solid-js";
 import { config } from "./lib/wagmi";

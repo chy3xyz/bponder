@@ -1,6 +1,5 @@
 "use client";
 
-import type { Client, Status } from "bponder-client";
 import {
   type DefaultError,
   type QueryKey,
@@ -9,6 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { Client, Status } from "bponder-client";
 import { useContext, useEffect, useMemo } from "react";
 import { PonderContext } from "./context.js";
 import {

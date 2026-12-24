@@ -1,6 +1,6 @@
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "bponder-client";
-import { rmSync } from "node:fs";
 import { beforeEach, expect, test } from "vitest";
 import { ALICE } from "@/_test/constants.js";
 import {

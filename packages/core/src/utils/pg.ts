@@ -49,7 +49,11 @@ function loadConnectionStringParse(): ConnectionStringParse {
     if (typeof record.parse === "function") return record.parse;
     const def = record.default;
     if (typeof def === "function") return def;
-    if (def !== null && typeof def === "object" && typeof def.parse === "function") {
+    if (
+      def !== null &&
+      typeof def === "object" &&
+      typeof def.parse === "function"
+    ) {
       return def.parse;
     }
   }

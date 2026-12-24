@@ -1,7 +1,7 @@
 import { db } from "bponder:api";
 import schema from "bponder:schema";
-import { Hono } from "hono";
 import { graphql } from "bponder";
+import { Hono } from "hono";
 
 const app = new Hono();
 

@@ -40,6 +40,7 @@
   },
   "scripts": {
     "build": "tsx build.ts",
+    "generate:test-contracts": "node scripts/generate-test-contracts.mjs",
     "prepack": "node ../../scripts/rewrite-workspace-deps.mjs",
     "postpack": "node ../../scripts/restore-workspace-deps.mjs",
     "postpublish": "node ../../scripts/restore-workspace-deps.mjs",

@@ -1,7 +1,7 @@
 import { db } from "bponder:api";
 import schema from "bponder:schema";
-import { Hono } from "hono";
 import { client } from "bponder";
+import { Hono } from "hono";
 
 const app = new Hono();
 
