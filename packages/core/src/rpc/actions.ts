@@ -17,7 +17,6 @@ import {
 } from "viem";
 import { RpcProviderError } from "@/internal/errors.js";
 import type {
-  LightBlock,
   SyncBlock,
   SyncBlockHeader,
   SyncLog,
@@ -33,6 +32,12 @@ import { PG_BIGINT_MAX, PG_INTEGER_MAX } from "@/utils/pg.js";
 export const ADDRESS_CHUNK_SIZE = 50;
 
 /**
+ * Minimum number of required transaction receipts in a block before using
+ * `eth_getBlockReceipts` instead of individual `eth_getTransactionReceipt` calls.
+ */
+export const BLOCK_RECEIPTS_THRESHOLD = 4;
+
+/**
  * Helper function for "eth_getBlockByNumber" request.
  */
 export const eth_getBlockByNumber = <
@@ -44,7 +49,7 @@ export const eth_getBlockByNumber = <
   rpc: Rpc,
   params: params,
   context?: Parameters<Rpc["request"]>[1],
-): Promise<params[1] extends true ? SyncBlock : LightBlock> =>
+): Promise<params[1] extends true ? SyncBlock : SyncBlockHeader> =>
   rpc
     .request({ method: "eth_getBlockByNumber", params }, context)
     .then((_block) => {
@@ -63,7 +68,7 @@ export const eth_getBlockByNumber = <
       return standardizeBlock(_block as SyncBlock, {
         method: "eth_getBlockByNumber",
         params,
-      });
+      }) as params[1] extends true ? SyncBlock : SyncBlockHeader;
     });
 
 /**
@@ -78,7 +83,7 @@ export const eth_getBlockByHash = <
   rpc: Rpc,
   params: params,
   context?: Parameters<Rpc["request"]>[1],
-): Promise<params[1] extends true ? SyncBlock : LightBlock> =>
+): Promise<params[1] extends true ? SyncBlock : SyncBlockHeader> =>
   rpc
     .request({ method: "eth_getBlockByHash", params }, context)
     .then((_block) => {
@@ -86,7 +91,7 @@ export const eth_getBlockByHash = <
       return standardizeBlock(_block as SyncBlock, {
         method: "eth_getBlockByHash",
         params,
-      });
+      }) as params[1] extends true ? SyncBlock : SyncBlockHeader;
     });
 
 /**
@@ -286,9 +291,10 @@ export const eth_getBlockReceipts = (
 const rpcsWithoutBlockReceipts = new WeakSet<Rpc>();
 
 /**
- * Fetch transaction receipts, falling back to individual requests when
- * eth_getBlockReceipts fails. Returns each response with its request so callers
- * can validate the full response before selecting the receipts they need.
+ * Fetch transaction receipts, using individual `eth_getTransactionReceipt` requests
+ * when fewer than `blockReceiptsThreshold` receipts are needed, and falling back
+ * when `eth_getBlockReceipts` fails. Returns each response with its request so
+ * callers can validate the full response before selecting the receipts they need.
  *
  * Note: Receipts are sorted by transaction index. The order of `transactionHashes`
  * is not used.
@@ -298,6 +304,7 @@ export const eth_getTransactionReceipts = async (
   params: {
     blockHash: Hash;
     transactionHashes: Set<Hash>;
+    blockReceiptsThreshold?: number;
   },
   context?: Parameters<Rpc["request"]>[1],
 ): Promise<
@@ -309,10 +316,17 @@ export const eth_getTransactionReceipts = async (
     >;
   }[]
 > => {
-  const { blockHash, transactionHashes } = params;
+  const {
+    blockHash,
+    transactionHashes,
+    blockReceiptsThreshold = BLOCK_RECEIPTS_THRESHOLD,
+  } = params;
   if (transactionHashes.size === 0) return [];
 
-  if (rpcsWithoutBlockReceipts.has(rpc)) {
+  if (
+    rpcsWithoutBlockReceipts.has(rpc) ||
+    transactionHashes.size < blockReceiptsThreshold
+  ) {
     const responses = await Promise.all(
       Array.from(transactionHashes).map(async (hash) => ({
         receipts: [await eth_getTransactionReceipt(rpc, [hash], context)],

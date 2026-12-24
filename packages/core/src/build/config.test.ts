@@ -1160,6 +1160,71 @@ test.each([-1, 1.5, 601, Number.NaN])(
   },
 );
 
+test("buildConfig() parses rpcBatch defaults and custom options", () => {
+  const config = createConfig({
+    chains: {
+      mainnet: {
+        id: 1,
+        rpc: `http://127.0.0.1:8545/${TEST_POOL_ID}`,
+        rpcBatch: true,
+      },
+      optimism: {
+        id: 10,
+        rpc: `http://127.0.0.1:8545/${TEST_POOL_ID}`,
+        rpcBatch: { batchSize: 15, wait: 5 },
+      },
+      base: {
+        id: 8453,
+        rpc: `http://127.0.0.1:8545/${TEST_POOL_ID}`,
+        rpcBatch: false,
+      },
+    },
+    blocks: { b: { chain: "mainnet" } },
+  });
+
+  const { chains } = buildConfig({ common: context.common, config });
+
+  expect(chains[0]!.rpcBatch).toStrictEqual({ batchSize: 20, wait: 10 });
+  expect(chains[1]!.rpcBatch).toStrictEqual({ batchSize: 15, wait: 5 });
+  expect(chains[2]!.rpcBatch).toBeUndefined();
+});
+
+test("buildConfig() rejects invalid rpcBatch options", () => {
+  const badBatchSize = createConfig({
+    chains: {
+      mainnet: {
+        id: 1,
+        rpc: `http://127.0.0.1:8545/${TEST_POOL_ID}`,
+        rpcBatch: { batchSize: 0 },
+      },
+    },
+    blocks: { b: { chain: "mainnet" } },
+  });
+
+  expect(() =>
+    buildConfig({ common: context.common, config: badBatchSize }),
+  ).toThrow(
+    "Invalid 'rpcBatch.batchSize' for chain 'mainnet'. Expected a positive integer, got 0.",
+  );
+
+  const badWait = createConfig({
+    chains: {
+      mainnet: {
+        id: 1,
+        rpc: `http://127.0.0.1:8545/${TEST_POOL_ID}`,
+        rpcBatch: { wait: -1 },
+      },
+    },
+    blocks: { b: { chain: "mainnet" } },
+  });
+
+  expect(() =>
+    buildConfig({ common: context.common, config: badWait }),
+  ).toThrow(
+    "Invalid 'rpcBatch.wait' for chain 'mainnet'. Expected a non-negative number of milliseconds, got -1.",
+  );
+});
+
 test("buildIndexingFunctions() hyperliquid evm", async () => {
   const config = createConfig({
     chains: {

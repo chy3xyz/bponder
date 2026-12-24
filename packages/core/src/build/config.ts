@@ -196,7 +196,7 @@ export async function buildIndexingFunctions({
         );
       });
       const blockNumberPromise = latestBlockPromise.then((block) =>
-        hexToNumber((block as SyncBlock).number),
+        hexToNumber(block.number),
       );
 
       perChainLatestBlockNumber.set(chain.name, blockNumberPromise);
@@ -1071,6 +1071,29 @@ export function buildConfig({
         );
       }
 
+      let rpcBatch: Chain["rpcBatch"];
+      if (chain.rpcBatch === true) {
+        rpcBatch = { batchSize: 20, wait: 10 };
+      } else if (
+        typeof chain.rpcBatch === "object" &&
+        chain.rpcBatch !== null
+      ) {
+        const batchSize = chain.rpcBatch.batchSize ?? 20;
+        const wait = chain.rpcBatch.wait ?? 10;
+
+        if (!Number.isInteger(batchSize) || batchSize < 1) {
+          throw new Error(
+            `Invalid 'rpcBatch.batchSize' for chain '${chainName}'. Expected a positive integer, got ${batchSize}.`,
+          );
+        }
+        if (!Number.isFinite(wait) || wait < 0) {
+          throw new Error(
+            `Invalid 'rpcBatch.wait' for chain '${chainName}'. Expected a non-negative number of milliseconds, got ${wait}.`,
+          );
+        }
+        rpcBatch = { batchSize, wait };
+      }
+
       return {
         id: chain.id,
         name: chainName,
@@ -1080,6 +1103,7 @@ export function buildConfig({
         reorgWindow: chain.reorgWindow ?? DEFAULT_REORG_WINDOW,
         cacheRpcRequests: chain.cacheRpcRequests ?? true,
         ethGetLogsBlockRange: chain.ethGetLogsBlockRange,
+        rpcBatch,
         viemChain: matchedChain,
       } satisfies Chain;
     },

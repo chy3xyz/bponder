@@ -120,3 +120,86 @@ test("sanitizeLogTopics preserves omitted and empty topics", () => {
   expect(sanitizeLogTopics([])).toStrictEqual([]);
   expect(sanitizeLogTopics([null, null])).toStrictEqual([]);
 });
+
+test("createRpc().subscribe() polls block headers without transactions and avoids overlapping polls", async () => {
+  const chain = { ...getChain(), pollingInterval: 20 };
+  const rpc = createRpc({
+    common: context.common,
+    chain,
+  });
+
+  await simulateBlock();
+
+  const requestSpy = vi.spyOn(rpc, "request");
+
+  let releaseFirstBlock!: () => void;
+  const firstBlockGate = new Promise<void>((resolve) => {
+    releaseFirstBlock = resolve;
+  });
+
+  let receivedBlock: Awaited<
+    Parameters<Parameters<typeof rpc.subscribe>[0]["onBlock"]>[0]
+  > | null = null;
+  let notifyReceived!: () => void;
+  const receivedPromise = new Promise<void>((resolve) => {
+    notifyReceived = resolve;
+  });
+
+  rpc.subscribe({
+    onBlock: async (block) => {
+      if (receivedBlock === null) {
+        receivedBlock = block;
+        notifyReceived();
+        await firstBlockGate;
+      }
+      return true;
+    },
+    onError: (error) => {
+      throw error;
+    },
+  });
+
+  onTestFinished(async () => {
+    releaseFirstBlock();
+    await rpc.unsubscribe();
+  });
+
+  await receivedPromise;
+  // Wait across multiple polling intervals while the first onBlock is still in flight.
+  await new Promise((resolve) => setTimeout(resolve, 75));
+
+  const pollCalls = requestSpy.mock.calls.filter(
+    ([req]) => req.method === "eth_getBlockByNumber",
+  );
+  expect(pollCalls).toHaveLength(1);
+  expect(pollCalls[0]![0]).toStrictEqual({
+    method: "eth_getBlockByNumber",
+    params: ["latest", false],
+  });
+  expect(receivedBlock!.transactions).toBeUndefined();
+
+  releaseFirstBlock();
+});
+
+test("createRpc() batches concurrent HTTP requests when rpcBatch is enabled", async () => {
+  const chain = getChain({ rpcBatch: { batchSize: 10, wait: 15 } });
+  const rpc = createRpc({
+    common: context.common,
+    chain,
+  });
+
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  onTestFinished(() => {
+    fetchSpy.mockRestore();
+  });
+
+  const results = await Promise.all([
+    rpc.request({ method: "eth_blockNumber" }),
+    rpc.request({ method: "eth_chainId" }),
+    rpc.request({ method: "eth_gasPrice" }),
+  ]);
+
+  expect(results).toHaveLength(3);
+  expect(results[1]).toBe("0x1");
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+});

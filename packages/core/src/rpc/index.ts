@@ -207,6 +207,7 @@ export const createRpc = ({
         common,
         chain,
         timeout: 10_000,
+        batch: chain.rpcBatch,
       });
       backends = [
         {
@@ -251,6 +252,7 @@ export const createRpc = ({
           common,
           chain,
           timeout: 10_000,
+          batch: chain.rpcBatch,
         });
         return {
           request: custom({
@@ -734,9 +736,15 @@ export const createRpc = ({
               polling_interval: chain.pollingInterval,
             });
 
+            let isPolling = false;
             interval = setInterval(async () => {
+              if (isPolling) return;
+              isPolling = true;
               try {
-                const block = await eth_getBlockByNumber(rpc, ["latest", true]);
+                const block = await eth_getBlockByNumber(rpc, [
+                  "latest",
+                  false,
+                ]);
                 common.logger.trace({
                   msg: "Received successful JSON-RPC polling response",
                   chain: chain.name,
@@ -748,6 +756,8 @@ export const createRpc = ({
                 await onBlock(block);
               } catch (error) {
                 onError(error as Error);
+              } finally {
+                isPolling = false;
               }
             }, chain.pollingInterval);
             common.shutdown.add(() => {

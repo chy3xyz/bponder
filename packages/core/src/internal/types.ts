@@ -294,6 +294,11 @@ export type SetupCallback = {
 
 // Chain
 
+export type RpcBatchConfig = {
+  batchSize: number;
+  wait: number;
+};
+
 export type Chain = {
   name: string;
   id: number;
@@ -303,6 +308,7 @@ export type Chain = {
   reorgWindow: number;
   cacheRpcRequests: boolean;
   ethGetLogsBlockRange: number | undefined;
+  rpcBatch?: RpcBatchConfig | undefined;
   viemChain: ViemChain | undefined;
 };
 

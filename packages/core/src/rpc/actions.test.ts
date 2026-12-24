@@ -5,6 +5,7 @@ import type { RequestParameters, Rpc } from "@/rpc/index.js";
 import { zeroLogsBloom } from "@/sync-realtime/bloom.js";
 import { drainAsyncGenerator } from "@/utils/generators.js";
 import {
+  BLOCK_RECEIPTS_THRESHOLD,
   debug_traceBlockByNumber,
   eth_getLogs,
   eth_getLogsWithPagination,
@@ -343,6 +344,66 @@ const receipt = {
   type: "0x0",
 };
 
+test("eth_getTransactionReceipts uses eth_getTransactionReceipt below threshold", async () => {
+  const hash1 =
+    "0x3333333333333333333333333333333333333333333333333333333333333333" as const;
+  const hash2 =
+    "0x4444444444444444444444444444444444444444444444444444444444444444" as const;
+  const receiptMap = new Map<Hex, Record<string, unknown>>([
+    [hash, { ...receipt, transactionHash: hash, transactionIndex: "0x0" }],
+    [hash1, { ...receipt, transactionHash: hash1, transactionIndex: "0x1" }],
+    [hash2, { ...receipt, transactionHash: hash2, transactionIndex: "0x2" }],
+  ]);
+
+  const request = vi.fn(async (req: RequestParameters) => {
+    if (req.method === "eth_getTransactionReceipt") {
+      return receiptMap.get(req.params[0]);
+    }
+    return Array.from(receiptMap.values());
+  });
+  const rpc = { request } as unknown as Rpc;
+
+  // Below threshold (2 < BLOCK_RECEIPTS_THRESHOLD): uses individual receipt requests
+  const belowThresholdHashes = new Set<Hex>([hash1, hash]);
+  expect(belowThresholdHashes.size).toBeLessThan(BLOCK_RECEIPTS_THRESHOLD);
+
+  const responses = await eth_getTransactionReceipts(rpc, {
+    blockHash: hash,
+    transactionHashes: belowThresholdHashes,
+  });
+
+  expect(request.mock.calls.map(([req]) => req.method)).toStrictEqual([
+    "eth_getTransactionReceipt",
+    "eth_getTransactionReceipt",
+  ]);
+  expect(
+    responses.flatMap(({ receipts }) =>
+      receipts.map(({ transactionIndex }) => transactionIndex),
+    ),
+  ).toStrictEqual(["0x0", "0x1"]);
+
+  // At threshold: switches to a single eth_getBlockReceipts call
+  request.mockClear();
+  const hash3 =
+    "0x5555555555555555555555555555555555555555555555555555555555555555" as const;
+  const atThresholdHashes = new Set<Hex>([hash, hash1, hash2, hash3]);
+  expect(atThresholdHashes.size).toBeGreaterThanOrEqual(
+    BLOCK_RECEIPTS_THRESHOLD,
+  );
+
+  await expect(
+    eth_getTransactionReceipts(rpc, {
+      blockHash: hash,
+      transactionHashes: atThresholdHashes,
+    }),
+  ).resolves.toMatchObject([
+    { request: { method: "eth_getBlockReceipts", params: [hash] } },
+  ]);
+  expect(request.mock.calls.map(([req]) => req.method)).toStrictEqual([
+    "eth_getBlockReceipts",
+  ]);
+});
+
 test("eth_getTransactionReceipts falls back to eth_getTransactionReceipt per RPC", async () => {
   const request = vi.fn(async (request: RequestParameters) => {
     if (request.method === "eth_getBlockReceipts") {
@@ -351,7 +412,11 @@ test("eth_getTransactionReceipts falls back to eth_getTransactionReceipt per RPC
     return receipt;
   });
   const rpc = { request } as unknown as Rpc;
-  const params = { blockHash: hash, transactionHashes: new Set([hash]) };
+  const params = {
+    blockHash: hash,
+    transactionHashes: new Set([hash]),
+    blockReceiptsThreshold: 1,
+  };
 
   await expect(eth_getTransactionReceipts(rpc, params)).resolves.toMatchObject([
     { request: { method: "eth_getTransactionReceipt", params: [hash] } },
@@ -383,6 +448,7 @@ test("eth_getTransactionReceipts sorts receipts by transaction index", async () 
   const params = {
     blockHash: hash,
     transactionHashes: new Set([otherHash, hash]),
+    blockReceiptsThreshold: 1,
   };
 
   const request = vi.fn(async () =>

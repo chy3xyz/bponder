@@ -119,6 +119,20 @@ type ChainConfig<chain> = {
    * attempt to determine the block range automatically based on error messages.
    */
   ethGetLogsBlockRange?: number;
+  /**
+   * Enable JSON-RPC HTTP request batching for this chain.
+   * Pass `true` for defaults (`{ batchSize: 20, wait: 10 }`) or specify custom options.
+   * Heavy methods (`eth_getLogs`, `eth_getBlockReceipts`, `debug_trace*`) always bypass batching.
+   * Default: `false`.
+   */
+  rpcBatch?:
+    | boolean
+    | {
+        /** Maximum number of JSON-RPC requests per HTTP batch. Default: `20`. */
+        batchSize?: number;
+        /** Maximum wait time (in ms) before flushing a batch. Default: `10`. */
+        wait?: number;
+      };
 };
 
 type ChainsConfig<chains> = {} extends chains
