@@ -226,8 +226,10 @@ export default schema;
         };
       });
       // Same virtual module as the Vite bponder:api plugin (db + publicClients).
+      // Include epoch in the resolved path so reloads read fresh globalThis
+      // database / indexingBuild instead of Bun's cached ESM module.
       build.onResolve({ filter: /^api$/, namespace: "bponder" }, () => ({
-        path: "api",
+        path: `api::${ponderPluginSchemaEpoch}`,
         namespace: "ponder-api",
       }));
       build.onLoad({ filter: /.*/, namespace: "ponder-api" }, () => ({

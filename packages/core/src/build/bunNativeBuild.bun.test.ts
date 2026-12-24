@@ -238,6 +238,69 @@ export default app;
     expect(await res.text()).toBe("ok");
   });
 
+  test("busts bponder:api cache across reloads with a new database", async () => {
+    const dir = makeTempDir();
+    const schemaFile = join(dir, "ponder.schema.ts");
+    writeProject({
+      dir,
+      config: "export default { chains: {} };\n",
+      schema: `import { onchainTable } from ${JSON.stringify(onchainTablePath)};
+export const account = onchainTable("account", (t) => ({
+  id: t.text().primaryKey(),
+}));
+`,
+      api: `import { Hono } from "hono";
+import { db } from "bponder:api";
+
+const app = new Hono();
+app.get("/db-tag", (c) => c.text((db as unknown as { tag: string }).tag));
+export default app;
+`,
+    });
+
+    registerPonderBunPlugin({ schemaFile });
+    const fakeIndexingBuild = {
+      chains: [{ name: "mainnet", viemChain: undefined }],
+      rpcs: [{ request: async () => null }],
+    };
+
+    const loadWithTag = async (tag: string) =>
+      loadBunApiApp({
+        apiFile: join(dir, "src", "api", "index.ts"),
+        common: createCommon(dir) as never,
+        database: {
+          readonlyQB: {
+            raw: {
+              tag,
+              execute: async () => [],
+            },
+          },
+        } as never,
+        indexingBuild: fakeIndexingBuild as never,
+        preBuild: {
+          databaseConfig: { kind: "postgres" },
+          ordering: "multichain",
+        } as never,
+        namespaceBuild: { schema: "public", viewsSchema: undefined },
+      });
+
+    const first = await loadWithTag("db-first");
+    expect(first.status).toBe("success");
+    if (first.status !== "success") throw first.error;
+    const res1 = await first.result.app!.fetch(
+      new Request("http://localhost/db-tag"),
+    );
+    expect(await res1.text()).toBe("db-first");
+
+    const second = await loadWithTag("db-second");
+    expect(second.status).toBe("success");
+    if (second.status !== "success") throw second.error;
+    const res2 = await second.result.app!.fetch(
+      new Request("http://localhost/db-tag"),
+    );
+    expect(await res2.text()).toBe("db-second");
+  });
+
   test("loads a multi-file Hono API via relative imports", async () => {
     const dir = makeTempDir();
     const schemaFile = join(dir, "ponder.schema.ts");

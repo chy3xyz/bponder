@@ -9,7 +9,9 @@ import {
   type Table,
 } from "drizzle-orm";
 import { PgArray, type PgTable } from "drizzle-orm/pg-core";
+import { isBunSqlDatabaseDriver } from "@/database/bunSqlDriver.js";
 import { getPrimaryKeyColumns } from "@/drizzle/index.js";
+import { PgJson, PgJsonb } from "@/drizzle/json.js";
 import {
   BigIntSerializationError,
   NotNullConstraintError,
@@ -88,14 +90,18 @@ const roundtrip = (column: Column, value: unknown): unknown => {
   if (column.columnType === "PgTimestamp") return value;
   // Note: The drivers parse JSON, and `mapFromDriverValue` doesn't.
   // node-postgres/PGlite: mapToDriverValue returns JSON text.
-  // Bun.SQL: mapToDriverValue returns the JS value; still JSON-round-trip here
-  // so Date/undefined normalization matches the string path.
+  // Bun.SQL (Ponder PgJson/PgJsonb): mapToDriverValue returns the JS value
+  // directly (including JS string values like "1" or "a"), so we must check
+  // the driver rather than `typeof driven === "string"`.
   if (column.columnType === "PgJson" || column.columnType === "PgJsonb") {
     const driven = column.mapToDriverValue(value);
-    if (typeof driven === "string") {
-      return JSON.parse(driven);
+    if (
+      isBunSqlDatabaseDriver() &&
+      (column instanceof PgJson || column instanceof PgJsonb)
+    ) {
+      return JSON.parse(JSON.stringify(driven));
     }
-    return JSON.parse(JSON.stringify(driven));
+    return JSON.parse(driven as string);
   }
   return column.mapFromDriverValue(column.mapToDriverValue(value));
 };

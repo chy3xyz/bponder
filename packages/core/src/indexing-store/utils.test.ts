@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { bunSqlDatabaseDriverEnvName } from "@/database/bunSqlDriver.js";
 import { onchainTable } from "@/drizzle/onchain.js";
 import { normalizeColumn, normalizeUpdateSet } from "./utils.js";
 
@@ -81,21 +82,34 @@ test("normalize json", () => {
     metadatas2: t.json().array().array(),
   }));
 
-  for (const column of [table.metadata, table.metadataB]) {
-    for (const value of ["1", "true", "null", '{"a":1}', "a", { a: [1] }]) {
-      expect(normalizeColumn(column, value, false)).toStrictEqual(value);
-      // Note: The driver returns `value` parsed.
-      expect(column.mapFromDriverValue(value)).toStrictEqual(value);
-    }
-    expect(
-      normalizeColumn(column, { a: undefined, b: new Date(0) }, false),
-    ).toStrictEqual({ b: "1970-01-01T00:00:00.000Z" });
-  }
+  const previousDriver = process.env[bunSqlDatabaseDriverEnvName];
+  try {
+    for (const driver of ["pg", "bun"] as const) {
+      process.env[bunSqlDatabaseDriverEnvName] = driver;
 
-  expect(
-    normalizeColumn(table.metadatas, ["1", { a: 1 }], false),
-  ).toStrictEqual(["1", { a: 1 }]);
-  expect(
-    normalizeColumn(table.metadatas2, [[{ a: 1 }, "1"]], false),
-  ).toStrictEqual([[{ a: 1 }, "1"]]);
+      for (const column of [table.metadata, table.metadataB]) {
+        for (const value of ["1", "true", "null", '{"a":1}', "a", { a: [1] }]) {
+          expect(normalizeColumn(column, value, false)).toStrictEqual(value);
+          // Note: The driver returns `value` parsed.
+          expect(column.mapFromDriverValue(value)).toStrictEqual(value);
+        }
+        expect(
+          normalizeColumn(column, { a: undefined, b: new Date(0) }, false),
+        ).toStrictEqual({ b: "1970-01-01T00:00:00.000Z" });
+      }
+
+      expect(
+        normalizeColumn(table.metadatas, ["1", { a: 1 }], false),
+      ).toStrictEqual(["1", { a: 1 }]);
+      expect(
+        normalizeColumn(table.metadatas2, [[{ a: 1 }, "1"]], false),
+      ).toStrictEqual([[{ a: 1 }, "1"]]);
+    }
+  } finally {
+    if (previousDriver === undefined) {
+      delete process.env[bunSqlDatabaseDriverEnvName];
+    } else {
+      process.env[bunSqlDatabaseDriverEnvName] = previousDriver;
+    }
+  }
 });
